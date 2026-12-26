@@ -5,6 +5,18 @@ version: 1.0.0
 date-released: 2026-12-26
 license: Apache-2.0
 repository-code: "https://github.com/aaddbda/signless-laplacian-energy-asymptotic-lean"
+doi: 10.5281/zenodo.25653079
+url: "https://hal.science/hal-05922503v1"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25653079"
+    description: "Zenodo Concept DOI (all versions)"
+  - type: doi
+    value: "10.5281/zenodo.25653080"
+    description: "Zenodo Version DOI (v1.0.0)"
+  - type: url
+    value: "https://hal.science/hal-05922503v1"
+    description: "HAL preprint (CC BY 4.0)"
 authors:
   - family-names: Ke
     given-names: Wangchaohong
