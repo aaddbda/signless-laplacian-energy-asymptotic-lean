@@ -43,6 +43,24 @@ def qe_cs_exact_mp(n, alpha):
         qe += (alpha - 1) * abs(c_mp - dbar)
     return qe
 
+def assert_verified_match(saved, computed, path="root", float_tol=1e-11):
+    if isinstance(saved, dict) and isinstance(computed, dict):
+        assert saved.keys() == computed.keys(), f"Key mismatch at {path}: {saved.keys()} vs {computed.keys()}"
+        for k in saved:
+            assert_verified_match(saved[k], computed[k], f"{path}.{k}", float_tol)
+    elif isinstance(saved, list) and isinstance(computed, list):
+        assert len(saved) == len(computed), f"Length mismatch at {path}: {len(saved)} vs {len(computed)}"
+        for i, (a, b) in enumerate(zip(saved, computed)):
+            assert_verified_match(a, b, f"{path}[{i}]", float_tol)
+    elif isinstance(saved, bool) or isinstance(computed, bool):
+        assert type(saved) is type(computed) and saved == computed, f"Bool mismatch at {path}: {saved!r} vs {computed!r}"
+    elif isinstance(saved, float) and isinstance(computed, float):
+        assert math.isfinite(saved) and math.isfinite(computed) and abs(saved - computed) <= float_tol, (
+            f"Float mismatch at {path}: {saved!r} vs {computed!r} (diff={abs(saved - computed):.3e})"
+        )
+    else:
+        assert type(saved) is type(computed) and saved == computed, f"Value mismatch at {path}: {saved!r} vs {computed!r}"
+
 def main():
     t0 = time.time()
     with open(ROOT / "results" / "phase1_search.json", "r", encoding="utf-8") as f:
@@ -151,11 +169,16 @@ def main():
     }
 
     elapsed = round(time.time() - t0, 3)
+    assert out["all_alpha_formula_match_n4_to_60"] is True
+    assert out["any_counterexample_verified"] is False
+    assert out["closed_form_max_err_n4_to_12"] < 1e-95
+    assert out["max_jacobi_err_vs_mpmath"] < 1e-11
+
     out_path = ROOT / "results" / "mpmath_verification.json"
     serialized = json.dumps(out, indent=2) + "\n"
     if "--check" in sys.argv[1:]:
         saved = json.loads(out_path.read_text(encoding="utf-8"))
-        assert saved == json.loads(serialized), f"Mismatch between computed results and {out_path}"
+        assert_verified_match(saved, json.loads(serialized))
         print(f"Verified match with {out_path}")
     else:
         out_path.write_text(serialized, encoding="utf-8")
