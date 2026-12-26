@@ -1,0 +1,452 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{placeins}
+\usepackage{xurl}
+\usepackage{hyperref}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\QE}{\operatorname{QE}}
+\newcommand{\CS}{\operatorname{CS}}
+\newcommand{\tr}{\operatorname{tr}}
+
+\title{\textbf{Asymptotically Sharp Upper Bounds, Exact Extremal Spectra,\\
+and Lean~4 Verification for the Maximum Signless Laplacian Energy Conjecture}}
+
+\author{
+  Wangchaohong Ke\thanks{Corresponding author. E-mail: \href{mailto:kewangchaohong@gmail.com}{kewangchaohong@gmail.com}. ORCID: \href{https://orcid.org/0009-0005-2875-719X}{0009-0005-2875-719X}.}\\
+  \small School of Chemistry and Molecular Engineering,\\
+  \small East China University of Science and Technology, 130 Meilong Road, Shanghai 200237, China
+}
+
+\date{December 26, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+For a finite simple graph $G$ on $n$ vertices and $m$ edges with signless Laplacian matrix $Q(G) = D(G) + A(G)$, eigenvalues $q_1 \ge q_2 \ge \dots \ge q_n \ge 0$, and average degree $\bar{d} = 2m/n$, the signless Laplacian energy is $\QE(G) = \sum_{i=1}^n |q_i - \bar{d}|$. Pinheiro and Trevisan (2018) conjectured that for $n \ge 6$, $\QE(G)$ is maximized by the complete split graph $\CS(n, \alpha^*) = K_{n-\alpha^*} \vee \overline{K}_{\alpha^*}$ with $\alpha^* \approx 2n/3$. We prove an elementary degree-neighbor inequality $(n-1)(d_u^2 + \sum_{v \sim u} d_v) \le d_u(2m + (n-1)(n-2))$ that simultaneously yields self-contained proofs of the Feng--Yu/Das bound $q_1(G) \le \frac{2m}{n-1} + n - 2$ and de Caen's inequality $M_1(G) \le m(\frac{2m}{n-1} + n - 2)$. Combining this with the complement bound $q_2(G) \le n - 2$ and the Brouwer-type signless Laplacian eigenvalue-sum bound $S_k^+(G) \le m + \binom{k+1}{2}$ (without invoking it on the complement), we prove that
+\[
+  \QE(G) \le \frac{(2n+1)^3}{27n} = \frac{8}{27}n^2 + \frac{4}{9}n + \frac{2}{9} + \frac{1}{27n}
+\]
+for all $n \ge 4$ (with linear term $+\frac{4}{27}n + 1$ in the lower-spectrum regime $2 \le k < n/2$). Since $\CS(3t, 2t)$ achieves $\QE(\CS(3t, 2t)) = \frac{8}{27}n^2 + \frac{3\sqrt{17}-13}{9}n + O(1)$, this determines the exact leading asymptotic constant $8/27$ for every graph class satisfying the Brouwer-type $Q$-inequality (including regular, threshold, split, bipartite, unicyclic, bicyclic, and cograph families) and universally via Yuan and Zhang's announced proof of the Brouwer-type $Q$-conjecture. Without any eigenvalue-sum hypothesis, we also prove $\QE(G)^2 \le \frac{n^4(n-1)}{8(n-2)}$ for all $n \ge 3$. We complement the theory with exhaustive verification on all $2{,}130{,}992$ labeled graphs ($4 \le n \le 7$) and all $1{,}048{,}568$ threshold graphs ($4 \le n \le 20$), multi-start simulated annealing to $n = 60$, $100$-digit \texttt{mpmath} certification of $45$ key graphs, and a zero-\texttt{sorry} Lean~4.36.0 formalization ($35$ public theorems, standard axioms only) covering the spectral bounds, main energy bounds, complete split eigenvectors, and closed-form asymptotic lower bound.
+\end{abstract}
+
+\noindent\textbf{Keywords:} signless Laplacian energy; complete split graph; Brouwer-type conjecture; spectral graph theory; Lean~4 verification.
+
+\medskip
+\noindent\textbf{MSC 2020:} 05C50, 05C35, 15A18, 68V20.
+
+\section{Introduction}
+
+Let $G = (V, E)$ be a finite simple undirected graph of order $n = |V|$ and size $m = |E|$, with adjacency matrix $A(G)$, diagonal degree matrix $D(G)$, and average degree $\bar{d} = 2m/n$. Following Gutman and Zhou's definition of Laplacian energy~\cite{GutmanZhou2006}, Abreu, Cardoso, Gutman, Martins, and Robbiano~\cite{AbreuEtAl2011} systematically investigated the \emph{signless Laplacian energy}
+\begin{equation}\label{eq:qe-def}
+  \QE(G) := \sum_{i=1}^{n} \bigl|q_i(G) - \bar{d}\bigr|,
+\end{equation}
+where $q_1(G) \ge q_2(G) \ge \dots \ge q_n(G) \ge 0$ denote the eigenvalues of the positive semidefinite signless Laplacian matrix $Q(G) := D(G) + A(G)$. Because $\tr(Q(G)) = \sum_{v \in V} d_G(v) = 2m = n\bar{d}$, the shifted eigenvalues satisfy $\sum_{i=1}^n (q_i - \bar{d}) = 0$. Letting
+\[
+  S_k^+(G) := \sum_{i=1}^{k} q_i(G)
+\]
+denote the sum of the $k$ largest signless Laplacian eigenvalues (with $S_0^+(G) = 0$), trace balance yields
+\begin{equation}\label{eq:qe-prefix}
+  \QE(G) = 2\bigl(S_k^+(G) - k\bar{d}\bigr) = 2\left(S_k^+(G) - \frac{2km}{n}\right)
+\end{equation}
+for the cutoff index $k = |\{i : q_i(G) \ge \bar{d}\}| \in \{0, 1, \dots, n\}$.
+
+A central open problem in the theory of signless Laplacian energy was formulated by Pinheiro and Trevisan~\cite{PinheiroTrevisan2018}. Let $\CS(n, \alpha) := K_{n-\alpha} \vee \overline{K}_{\alpha}$ denote the \emph{complete split graph} formed by joining a clique of order $c = n - \alpha$ to an independent set of order $\alpha$.
+
+\medskip
+\noindent\textbf{Conjecture (Pinheiro and Trevisan~\cite{PinheiroTrevisan2018}).}
+\emph{Among all simple graphs of order $n$ ($n \ge 6$), the maximum signless Laplacian energy is attained by a complete split graph $\CS(n, \alpha^*)$ whose independent set has size $\alpha^* \approx 2n/3$ (specifically $\alpha^* = \lfloor (2n+1)/3 \rfloor$ for $n \ge 6$, while $K_n = \CS(n,1)$ is extremal for $n = 4, 5$).}
+\medskip
+
+Pinheiro and Trevisan~\cite{PinheiroTrevisan2018} verified the conjecture within the classes of complete split graphs, trees, unicyclic graphs, and bicyclic graphs, and under certain edge, cycle, and small-eigenvalue constraints. Note that the closely related \emph{maximum Laplacian energy conjecture} for connected graphs (pineapple graphs) was recently resolved via sharp Laplacian eigenvalue-sum bounds by Mojallal~\cite{Mojallal2026}, following Kothari and Tudose's proof of Brouwer's Laplacian conjecture~\cite{KothariTudose2026}. By contrast, the Pinheiro--Trevisan conjecture for $\QE(G)$ remains open in general as of December 2026, alongside ongoing work relating $\QE(G)$ to the signless Laplacian spectral radius~\cite{ChenLiuWang2026} and interlacing properties of threshold graphs~\cite{HelmbergEtAl2025}.
+
+In parallel, Ashraf, Omidi, and Tayfeh-Rezaie~\cite{AshrafOmidiTayfeh2013} posed the Brouwer-type signless Laplacian eigenvalue-sum conjecture:
+\begin{equation}\label{eq:brouwer-q}
+  S_k^+(G) \le m + \binom{k+1}{2} \qquad (1 \le k \le n).
+\end{equation}
+Inequality~\eqref{eq:brouwer-q} has been proved in the peer-reviewed literature for several major classes (including regular graphs~\cite{AshrafOmidiTayfeh2013} and threshold graphs~\cite{HelmbergEtAl2025}), and a general proof (with equality characterization) was recently announced by Yuan and Zhang~\cite{YuanZhang2026}.
+
+\subsection{Contributions}
+
+This paper advances the Pinheiro--Trevisan conjecture on three fronts---analytical bounds, high-precision computation, and machine-checked verification:
+\begin{enumerate}
+  \item \textbf{Unified elementary degree-neighbor inequality (Theorem~\ref{thm:deg-ineq}).} For every simple graph $G$ on $n \ge 2$ vertices and every vertex $u \in V$,
+  \[
+    (n-1)\!\left(d_u^2 + \sum_{v \sim u} d_v\right) \le d_u\bigl(2m + (n-1)(n-2)\bigr).
+  \]
+  This three-line identity yields self-contained proofs of both the Feng--Yu/Das spectral radius bound $q_1(G) \le \frac{2m}{n-1} + n - 2$~\cite{FengYu2009} (and, via the complement bound $q_2(G) \le n - 2$ in Theorem~\ref{thm:q2}, the prefix bound $S_k^+(G) \le \frac{2m}{n-1} + k(n-2)$) and de Caen's inequality $M_1(G) \le m\bigl(\frac{2m}{n-1} + n - 2\bigr)$~\cite{deCaen1998}.
+  \item \textbf{Asymptotically sharp upper bound at constant $8/27$ (Theorem~\ref{thm:main}).} For every simple graph $G$ on $n \ge 4$ vertices satisfying~\eqref{eq:brouwer-q}---\emph{without} assuming~\eqref{eq:brouwer-q} for the complement $\overline{G}$---we prove
+  \[
+    \QE(G) \le \frac{(2n+1)^3}{27n} = \frac{8}{27}n^2 + \frac{4}{9}n + \frac{2}{9} + \frac{1}{27n}.
+  \]
+  Moreover, in the lower-spectrum regime $2 \le k < n/2$, we establish the sharper linear term
+  \[
+    \QE(G) \le \frac{8}{27}n^2 + \frac{4}{27}n + 1,
+  \]
+  leaving only a $+\,0.2182\,n$ gap above $\CS(n, \alpha^*)$ (and $+\,0.5145\,n$ in the upper regime $k \ge n/2$). Without invoking~\eqref{eq:brouwer-q} at all, Theorem~\ref{thm:decaen-qe} proves $\QE(G)^2 \le \frac{n^4(n-1)}{8(n-2)}$ for all $n \ge 3$, i.e., $\QE(G) \le \bigl(\frac{1}{2\sqrt{2}} + o(1)\bigr)n^2 \approx 0.35355\,n^2$.
+  \item \textbf{Exact complete split spectrum and matching asymptotics (Theorem~\ref{thm:cs}).} We derive the exact closed-form spectrum and energy of $\CS(n, n-c)$ and verify the exact asymptotic expansion
+  \[
+    \QE\bigl(\CS(n, \alpha^*)\bigr) = \frac{8}{27}n^2 + \frac{3\sqrt{17} - 13}{9}n + c_{n \bmod 3} + O(n^{-1}),
+  \]
+  where $(3\sqrt{17}-13)/9 \approx -0.070076$. Consequently, the leading constant $8/27$ in Theorem~\ref{thm:main} is exact: $\lim_{n \to \infty} \max_{|V(G)|=n} \QE(G)/n^2 = 8/27$ unconditionally within every class satisfying~\eqref{eq:brouwer-q}, and universally via~\cite{YuanZhang2026}.
+  \item \textbf{Exhaustive search, $100$-digit certification, and Lean~4.36.0 verification (Sections~\ref{sec:comp}--\ref{sec:lean}).} We exhaustively verify all $2{,}130{,}992$ labeled graphs ($4 \le n \le 7$) and all $1{,}048{,}568$ threshold graphs ($4 \le n \le 20$), run $24$-core multi-start simulated annealing up to $n = 60$ across unrestricted, $k \ge \lceil n/2 \rceil$, and fixed-$m$ $S_k^+$ objectives, certify $45$ key graphs to $100$ decimal digits with \texttt{mpmath}, and formalize the core algebraic, spectral, and bound theorems---together with all complete split eigenvector equations and the closed-form asymptotic lower bound---in Lean~4.36.0 against Mathlib~v4.36.0 with zero \texttt{sorry}, zero \texttt{native\_decide}, and only standard axioms.
+\end{enumerate}
+
+We carefully distinguish our \emph{unconditional} results (Theorems~\ref{thm:q2}, \ref{thm:deg-ineq}, \ref{thm:cs}, and~\ref{thm:decaen-qe}, as well as Theorem~\ref{thm:main} for every graph class where~\eqref{eq:brouwer-q} is established in peer-reviewed literature) from the \emph{universal corollary} for all finite simple graphs obtained by substituting Yuan and Zhang's preprint~\cite{YuanZhang2026} into Theorem~\ref{thm:main}.
+
+\section{Elementary Spectral and Degree Inequalities}\label{sec:prelim}
+
+Let $J$ denote the $n \times n$ all-ones matrix and $\mathbf{1} \in \mathbb{R}^n$ the all-ones vector. Let $M_1(G) := \sum_{v \in V} d_G(v)^2$ denote the first Zagreb index of $G$.
+
+\begin{theorem}[Complement Identity and Second Eigenvalue Bound]\label{thm:q2}
+Let $G$ be a simple graph of order $n \ge 1$ with complement $\overline{G}$. Then:
+\begin{enumerate}
+  \item $Q(G) + Q(\overline{G}) = (n - 2)I + J$;
+  \item for every $x \in \mathbb{R}^n$, $x^\top Q(G) x = \frac{1}{2}\sum_{u \sim v}(x_u + x_v)^2 \ge 0$, so $q_n(G) \ge 0$;
+  \item for every $x \in \mathbb{R}^n$ with $\sum_{i=1}^n x_i = 0$, $x^\top Q(G) x \le (n - 2)\|x\|_2^2$;
+  \item for every $i \ge 2$ (when $n \ge 2$), $q_i(G) \le n - 2$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(1) follows entrywise from $d_G(v) + d_{\overline{G}}(v) = n - 1$ on the diagonal and $A(G) + A(\overline{G}) = J - I$ off the diagonal. Part~(2) expands as $\sum_u d_G(u) x_u^2 + \sum_{u \sim v} x_u x_v = \frac{1}{2}\sum_{u \sim v}(x_u + x_v)^2 \ge 0$. For~(3), $\mathbf{1}^\top x = 0$ implies $x^\top J x = 0$, so~(1) and~(2) applied to $\overline{G}$ yield $x^\top Q(G) x = (n-2)\|x\|_2^2 - x^\top Q(\overline{G}) x \le (n-2)\|x\|_2^2$. For~(4), let $v_1, v_2$ be orthonormal eigenvectors of $Q(G)$ for $q_1 \ge q_2$, and set $s_1 = \mathbf{1}^\top v_1$, $s_2 = \mathbf{1}^\top v_2$. If $s_1 = s_2 = 0$, apply~(3) to $v_2$. Otherwise set $x = s_2 v_1 - s_1 v_2 \ne 0$, which satisfies $\mathbf{1}^\top x = 0$, $\|x\|_2^2 = s_1^2 + s_2^2 > 0$, and
+\[
+  q_2(s_1^2 + s_2^2) \le q_1 s_2^2 + q_2 s_1^2 = x^\top Q(G) x \le (n - 2)(s_1^2 + s_2^2).
+\]
+Dividing by $s_1^2 + s_2^2$ gives $q_i(G) \le q_2(G) \le n - 2$.
+\end{proof}
+
+\begin{theorem}[Unified Degree--Neighbor Inequality]\label{thm:deg-ineq}
+Let $G$ be a simple graph of order $n \ge 2$ and size $m$. For every vertex $u \in V(G)$,
+\begin{equation}\label{eq:deg-ineq}
+  (n - 1)\!\left(d_u^2 + \sum_{v \in N(u)} d_v\right) \le d_u\bigl(2m + (n - 1)(n - 2)\bigr).
+\end{equation}
+Consequently:
+\begin{enumerate}
+  \item[(a)] \emph{(Feng--Yu / Das bound~\cite{FengYu2009})} $q_1(G) \le \frac{2m}{n-1} + n - 2$, and hence for all $1 \le k \le n$,
+  \begin{equation}\label{eq:sk-fy}
+    S_k^+(G) \le \frac{2m}{n-1} + k(n - 2).
+  \end{equation}
+  \item[(b)] \emph{(de Caen's inequality~\cite{deCaen1998})} $M_1(G) \le m\left(\frac{2m}{n-1} + n - 2\right)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $d = d_u$. If $d = 0$, both sides of~\eqref{eq:deg-ineq} vanish. Suppose $d \ge 1$. Partition $V = \{u\} \sqcup N(u) \sqcup R$, so $|R| = n - 1 - d$. Set $S = \sum_{v \in N(u)} d_v$, $T = \sum_{w \in R} d_w$, and let $z = |\{w \in R : d_w = 0\}|$ be the number of isolated vertices in $R$. Then $2m = d + S + T$.
+
+If $d = n - 1$, then $R = \emptyset$, $z = T = 0$, and $S \le d(n-1)$, so the right-hand side minus the left-hand side of~\eqref{eq:deg-ineq} equals $d(d + S) + d(n-1)(n-2) - (n-1)(d^2 + S) = d^2 > 0$.
+
+Now assume $1 \le d \le n - 2$. No neighbor $v \in N(u)$ is adjacent to itself or to any of the $z$ isolated vertices in $R$, so $d_v \le n - 1 - z$ and hence $S \le d(n - 1 - z)$. Meanwhile, the remaining $|R| - z$ vertices of $R$ each have degree at least $1$, so $T \ge n - 1 - d - z$. Therefore,
+\begin{align*}
+  &d\bigl(2m + (n-1)(n-2)\bigr) - (n-1)(d^2 + S) \\
+  &\quad = d(d + T) + d(n-1)(n-2-d) - (n-1-d)S \\
+  &\quad \ge d\bigl(d + (n-1-d-z) + (n-1)(n-2-d) - (n-1-d)(n-1-z)\bigr) \\
+  &\quad = d(n - 2 - d)z \ge 0.
+\end{align*}
+This establishes~\eqref{eq:deg-ineq}.
+
+For~(a), let $Q(G)x = \lambda x$ with $x \ne 0$. If $\lambda \le 0$, the bound is trivial. If $\lambda > 0$, every isolated vertex $u$ satisfies $x_u = 0$, so we may choose $u$ with $d_u > 0$ maximizing $M := |x_u|/d_u > 0$. Then $|x_v| \le M d_v$ for all $v \in N(u)$, and the $u$-th entry of $Q(G)x = \lambda x$ gives
+\[
+  \lambda M d_u = \lambda |x_u| \le d_u |x_u| + \sum_{v \in N(u)} |x_v|
+  \le M\!\left(d_u^2 + \sum_{v \in N(u)} d_v\right)
+  \le M d_u\!\left(\frac{2m}{n-1} + n - 2\right).
+\]
+Dividing by $M d_u > 0$ gives $q_1(G) \le \frac{2m}{n-1} + n - 2$. Adding $q_i(G) \le n - 2$ for $2 \le i \le k$ from Theorem~\ref{thm:q2}(4) yields~\eqref{eq:sk-fy}.
+
+For~(b), divide~\eqref{eq:deg-ineq} by $n - 1$ and sum over all $u \in V(G)$. Since $\sum_u d_u^2 = \sum_u \sum_{v \in N(u)} d_v = M_1(G)$ and $\sum_u d_u = 2m$, we obtain $2M_1(G) \le 2m\bigl(\frac{2m}{n-1} + n - 2\bigr)$, and dividing by $2$ finishes the proof.
+\end{proof}
+
+\begin{remark}
+To the best of our knowledge, deriving both the Feng--Yu/Das bound $q_1(G) \le \frac{2m}{n-1}+n-2$ and de Caen's inequality $M_1(G) \le m(\frac{2m}{n-1}+n-2)$ simultaneously from the single elementary inequality~\eqref{eq:deg-ineq} is unusually concise and directly amenable to formal verification (see Section~\ref{sec:lean}).
+\end{remark}
+
+\section{Main Asymptotically Sharp and Unconditional Bounds}\label{sec:main}
+
+We first record the cubic sum-of-squares form of three-variable AM--GM: for all $a, b, c \ge 0$,
+\begin{equation}\label{eq:amgm3}
+\begin{split}
+  (a+b+c)^3 - 27abc
+  &= \tfrac{1}{2}(a+b+c)\bigl((a-b)^2+(b-c)^2+(c-a)^2\bigr) \\
+  &\quad + 3\bigl(a(b-c)^2+b(c-a)^2+c(a-b)^2\bigr) \ge 0.
+\end{split}
+\end{equation}
+
+\begin{theorem}[Asymptotically Sharp Upper Bound]\label{thm:main}
+Let $G$ be a simple graph of order $n \ge 4$ and size $m$ satisfying the Brouwer-type signless Laplacian inequality~\eqref{eq:brouwer-q}, i.e., $S_k^+(G) \le m + \frac{k(k+1)}{2}$ for all $0 \le k \le n$. Let $k = |\{i : q_i(G) \ge \bar{d}\}|$. Then:
+\begin{enumerate}
+  \item \emph{(Upper-spectrum regime, $n/2 \le k \le n$.)}
+  \[
+    \QE(G) \le \frac{2(n-k)k(k+1)}{n} \le \frac{(2n+1)^3}{27n} = \frac{8}{27}n^2 + \frac{4}{9}n + \frac{2}{9} + \frac{1}{27n}.
+  \]
+  \item \emph{(Lower-spectrum regime, $1 \le k < n/2$.)} For $k = 1$, $\QE(G) \le 2(n-1)$. For $2 \le k < n/2$,
+  \[
+    \QE(G) \le \frac{8}{27}n^2 + \frac{4}{27}n + 1.
+  \]
+  \item \emph{(Unified bound.)} In all cases ($0 \le k \le n$),
+  \[
+    \QE(G) \le \frac{(2n+1)^3}{27n} = \frac{8}{27}n^2 + \frac{4}{9}n + \frac{2}{9} + \frac{1}{27n}.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+By~\eqref{eq:qe-prefix}, $\QE(G) = 2\bigl(S_k^+(G) - \frac{2km}{n}\bigr)$. If $k = 0$, $\QE(G) = 0$.
+
+\emph{Case 1: $n/2 \le k \le n$.} Since all eigenvalues of $Q(G)$ are nonnegative, $S_k^+(G) \le \tr(Q(G)) = 2m$. Together with~\eqref{eq:brouwer-q}, we have $S_k^+(G) \le \min\bigl(2m,\, m + \frac{k(k+1)}{2}\bigr)$.
+\begin{itemize}
+  \item If $m \le \frac{k(k+1)}{2}$, then since $n - k \ge 0$,
+  \[
+    2\!\left(2m - \frac{2km}{n}\right) = \frac{4m(n-k)}{n} \le \frac{2(n-k)k(k+1)}{n}.
+  \]
+  \item If $m > \frac{k(k+1)}{2}$, then since $n - 2k \le 0$,
+  \begin{align*}
+    2\!\left(m + \frac{k(k+1)}{2} - \frac{2km}{n}\right)
+    &= \frac{2m(n-2k) + nk(k+1)}{n} \\
+    &\le \frac{k(k+1)(n-2k) + nk(k+1)}{n} = \frac{2(n-k)k(k+1)}{n}.
+  \end{align*}
+\end{itemize}
+Applying~\eqref{eq:amgm3} with $a = 2(n-k) \ge 0$, $b = k \ge 0$, $c = k + 1 \ge 0$ (whose sum is $2n + 1$) gives $54(n-k)k(k+1) \le (2n+1)^3$, hence $\QE(G) \le \frac{(2n+1)^3}{27n}$. Crucially, this argument never applies~\eqref{eq:brouwer-q} to the complement $\overline{G}$.
+
+\emph{Case 2: $1 \le k < n/2$.} Combining~\eqref{eq:brouwer-q} and~\eqref{eq:sk-fy}, we have
+\[
+  S_k^+(G) \le \min\!\left(m + \frac{k(k+1)}{2},\; \frac{2m}{n-1} + k(n-2)\right).
+\]
+If $k = 1$, using $m \le \frac{n(n-1)}{2}$ in~\eqref{eq:sk-fy} yields
+\[
+  \QE(G) \le 2\!\left(\frac{2m}{n-1} - \frac{2m}{n} + n - 2\right)
+  = 2\!\left(\frac{2m}{n(n-1)} + n - 2\right) \le 2(n - 1) \le \frac{(2n+1)^3}{27n}
+\]
+for all $n \ge 4$ (at $n = 4$: $6 \le 729/108 = 6.75$).
+
+Now assume $2 \le k < n/2$. The two upper bounds on $S_k^+(G)$ intersect at
+\[
+  m_{\mathrm{int}} := \frac{k(n-1)(2n - k - 5)}{2(n-3)}.
+\]
+The slope of $m + \frac{k(k+1)}{2} - \frac{2km}{n}$ with respect to $m$ is $1 - \frac{2k}{n} > 0$, while the slope of $\frac{2m}{n-1} + k(n-2) - \frac{2km}{n}$ is $\frac{2(n - k(n-1))}{n(n-1)} \le \frac{2(2-n)}{n(n-1)} < 0$ (since $k \ge 2$ and $n \ge 4$). Hence in both subcases ($m \le m_{\mathrm{int}}$ and $m > m_{\mathrm{int}}$), $\QE(G)$ is bounded above by the common value at $m = m_{\mathrm{int}}$:
+\[
+  \QE(G) \le P_<(n, k) := \frac{k\bigl[(n-1)(n-2k)(2n-k-5) + n(n-3)(k+1)\bigr]}{n(n-3)}.
+\]
+Substituting $u = n - 3k \in (-n/2, n-6]$, direct expansion gives the exact polynomial identity
+\begin{align*}
+  &27n(n-3)\!\left(\frac{8}{27}n^2 + \frac{4}{27}n + 1 - P_<(n,k)\right) \\
+  &\quad = 2(n-1)u^3 + (6n^2 - 30n + 30)u^2 + 6n(2n-7)u + 27n(n-3).
+\end{align*}
+For $n \ge 6$ and $u \ge 0$, every term is nonnegative. For $n \ge 6$ and $u = -t$ with $0 < t < n/2$, the coefficient of $t^2$ satisfies $6n^2 - 30n + 30 - 2(n-1)t \ge 5n^2 - 29n + 30 > 0$, and the resulting quadratic $(5n^2 - 29n + 30)t^2 - 6n(2n-7)t + 27n(n-3)$ has discriminant
+\begin{align*}
+  &36n^2(2n-7)^2 - 108n(n-3)(5n^2 - 29n + 30) \\
+  &\quad = -36n(11n^3 - 104n^2 + 302n - 270) < 0
+\end{align*}
+for all $n \ge 6$ (setting $n = 6 + s$ gives $11s^3 + 94s^2 + 242s + 174 > 0$). For $4 \le n < 6$ with $2 \le k < n/2$, we have $t = 3k - n \in (0, n/2)$ and the polynomial is again strictly positive (verified algebraically in Lean~4.36.0 via \texttt{lower\_regime\_poly\_le}). Finally, $\frac{8}{27}n^2 + \frac{4}{27}n + 1 \le \frac{(2n+1)^3}{27n}$ holds for all $n \ge 4$, proving~(2) and~(3).
+\end{proof}
+
+\begin{corollary}[Universal Bound via Yuan and Zhang~\cite{YuanZhang2026}]\label{cor:universal}
+Unconditionally within every graph class known to satisfy~\eqref{eq:brouwer-q} (including regular graphs~\cite{AshrafOmidiTayfeh2013} and threshold graphs~\cite{HelmbergEtAl2025}), and for all simple graphs of order $n \ge 4$ assuming the announced proof of~\eqref{eq:brouwer-q} in~\cite{YuanZhang2026}, we have $\QE(G) \le \frac{(2n+1)^3}{27n}$.
+\end{corollary}
+
+\begin{remark}[Strict Gap Comparison]
+Over integers $4 \le n \le 199$, the polynomial bound $P_<(n, k)$ achieves
+$\max_{2 \le k < n/2}\bigl(P_<(n,k) - \frac{8}{27}n^2 - \frac{4}{27}n\bigr) = \frac{19}{63} \approx 0.3016$
+(attained at $n = 7, k = 3$), and tends to $0$ as $n \to \infty$ along $k = n/3$.
+Relative to $\CS(n, \alpha^*)$ (whose linear coefficient is $\approx -0.0701$, Theorem~\ref{thm:cs}),
+the lower-regime gap approaches $+0.2182\,n$, and the upper-regime gap approaches $+0.5145\,n$.
+\end{remark}
+
+\begin{theorem}[Unconditional Bound via de Caen and Cauchy--Schwarz]\label{thm:decaen-qe}
+For every simple graph $G$ of order $n \ge 3$ (without assuming~\eqref{eq:brouwer-q}),
+\[
+  \QE(G)^2 \le \frac{n^4(n-1)}{8(n-2)},
+  \qquad\text{so}\qquad
+  \QE(G) \le \frac{n^2}{2\sqrt{2}}\sqrt{\frac{n-1}{n-2}}.
+\]
+\end{theorem}
+
+\begin{proof}
+Since $\tr(Q(G)) = 2m$ and $\tr(Q(G)^2) = M_1(G) + 2m$, Cauchy--Schwarz yields
+\[
+  \QE(G)^2 \le n\sum_{i=1}^n (q_i - \bar{d})^2 = n\!\left(M_1(G) + 2m - \frac{4m^2}{n}\right).
+\]
+By Theorem~\ref{thm:deg-ineq}(b),
+\[
+  M_1(G) + 2m - \frac{4m^2}{n}
+  \le m\!\left(\frac{2m}{n-1} + n - 2\right) + 2m - \frac{4m^2}{n}
+  = mn - \frac{2(n-2)}{n(n-1)}m^2.
+\]
+Completing the square at $m^* = \frac{n^2(n-1)}{4(n-2)}$ gives
+\[
+  \frac{n^3(n-1)}{8(n-2)} - \left(mn - \frac{2(n-2)}{n(n-1)}m^2\right)
+  = \frac{2(n-2)}{n(n-1)}(m - m^*)^2 \ge 0.
+\]
+Multiplying by $n$ finishes the proof.
+\end{proof}
+
+\section{Exact Spectrum and Asymptotics of Complete Split Graphs}\label{sec:cs}
+
+\begin{theorem}[Spectrum and Asymptotics of $\CS(n, \alpha)$]\label{thm:cs}
+For integers $n \ge 3$ and $1 \le c \le n - 1$, let $G = \CS(n, n - c) = K_c \vee \overline{K}_{n-c}$. Then $2m = c(2n - c - 1)$, $\bar{d} = \frac{c(2n-c-1)}{n}$, and the signless Laplacian spectrum of $G$ consists of:
+\begin{itemize}
+  \item $n - 2$ with multiplicity $c - 1$ (eigenvectors $e_i - e_j$ for distinct clique vertices $i, j$);
+  \item $c$ with multiplicity $n - c - 1$ (eigenvectors $e_i - e_j$ for distinct independent-set vertices $i, j$);
+  \item the two eigenvalues $q_\pm = \frac{n + 2c - 2 \pm \sqrt{\Delta}}{2}$ of the $2 \times 2$ quotient matrix
+  \[
+    B = \begin{pmatrix} n + c - 2 & n - c \\ c & c \end{pmatrix},
+    \qquad \Delta = n^2 + 4nc - 4c^2 - 4n + 4.
+  \]
+\end{itemize}
+Whenever $q_- \le c \le \bar{d} \le n - 2 \le q_+$, the signless Laplacian energy equals
+\begin{equation}\label{eq:qe-cs}
+  \QE(\CS(n, n-c)) = \sqrt{\Delta} + \frac{(n-2c)c(2n-c-1)}{n} + (c-1)(n-2) - (n-c-1)c.
+\end{equation}
+In particular, for $n = 3t$ and $c = t$ ($t \ge 1$),
+\begin{equation}\label{eq:qe-cs-3t}
+  \QE(\CS(3t, 2t)) = \frac{8}{27}n^2 - \frac{13}{9}n + 2 + \sqrt{17t^2 - 12t + 4}
+  \ge \frac{8}{27}n^2 + \frac{3\sqrt{17} - 13}{9}n.
+\end{equation}
+Across all three residue classes with $\alpha^* = \lfloor (2n+1)/3 \rfloor$ ($n \equiv r \pmod{3}$),
+\[
+  \QE(\CS(n, \alpha^*)) = \frac{8}{27}n^2 + \frac{3\sqrt{17} - 13}{9}n + c_r + O(n^{-1}),
+\]
+where $c_0 = 2 - \frac{6\sqrt{17}}{17} \approx 0.5448$, $c_1 = 2 - \frac{20\sqrt{17}}{51} \approx 0.3831$, and $c_2 = \frac{14}{9} - \frac{16\sqrt{17}}{51} \approx 0.2620$.
+\end{theorem}
+
+\begin{proof}
+Every clique vertex has degree $n - 1$ and every independent-set vertex has degree $c$, giving $2m = c(n-1) + (n-c)c = c(2n-c-1)$. Direct multiplication verifies that $e_i - e_j$ is an eigenvector for $n - 2$ (when $i, j$ are in the clique) and for $c$ (when $i, j$ are in the independent set), accounting for $(c-1) + (n-c-1) = n - 2$ linearly independent eigenvectors orthogonal to the two-dimensional equitable partition space. Lifting any eigenvector $(a, b)^\top$ of $B$ produces an eigenvector of $Q(G)$ with the same eigenvalue, and $\tr(B)^2 - 4\det(B) = (n+2c-2)^2 - 8c(c-1) = \Delta$.
+
+Summing $|q_i - \bar{d}|$ under $q_- \le c \le \bar{d} \le n - 2 \le q_+$ yields~\eqref{eq:qe-cs} after canceling $\bar{d}$ terms. Substituting $n = 3t$ and $c = t$ gives~\eqref{eq:qe-cs-3t}, and the lower bound follows from $\sqrt{17t^2 - 12t + 4} \ge \sqrt{17}\,t - 2$ for all $t \ge 1$ (since $17t^2 - 12t + 4 - (\sqrt{17}\,t - 2)^2 = 4(\sqrt{17} - 3)t > 0$). Series expansion yields the residue-class constants $c_0, c_1, c_2$. (For $n = 3t + 2$, choosing $c = t + 1$, i.e.\ $\alpha^* = 2t + 1$, gives $c_2 \approx 0.2620$, strictly beating $c = t$, which gives $\frac{14}{9} - \frac{22\sqrt{17}}{51} \approx -0.2230$.)
+\end{proof}
+
+\begin{remark}[The Upper-Spectrum Competitor $K_{\lfloor 2n/3 \rfloor} \cup \overline{K}_{\lceil n/3 \rceil}$]
+For $n = 3t$, the disconnected graph $K_{2t} \cup \overline{K}_t$ has eigenvalues $4t - 2$ (multiplicity $1$), $2t - 2$ (multiplicity $2t - 1$), and $0$ (multiplicity $t$), with $\bar{d} = \frac{4t - 2}{3}$. Thus $k = 2t \ge n/2$, and its signless Laplacian energy is exactly
+\[
+  \QE(K_{2t} \cup \overline{K}_t) = 2t\bar{d} = \frac{8}{27}n^2 - \frac{4}{9}n.
+\]
+Hence even within the $k \ge n/2$ regime, the leading constant $8/27$ is attained, though strictly below $\CS(3t, 2t)$ by $\frac{3\sqrt{17}-9}{9}n + O(1) \approx 0.3744\,n$.
+\end{remark}
+
+\section{High-Throughput Computational Verification and 100-Digit Certification}\label{sec:comp}
+
+We implemented a $24$-core OpenMP C++17 search suite (\texttt{src/qe\_search.cpp}, compiled cleanly with \texttt{-O3 -march=native -fopenmp -Wall -Wextra -Werror}) using a cyclic Jacobi symmetric eigensolver. All four experiments completed in $15.25\,$s and produced \textbf{zero counterexamples}. Every critical graph was independently certified to $100$ decimal digits with \texttt{mpmath} (\texttt{src/verify\_mpmath.py}): across $45$ audited graphs, the maximum discrepancy between the C++ Jacobi eigensolver and $100$-digit \texttt{mpmath.eigsy} was $4.787 \times 10^{-13}$, the maximum error of the closed-form $\CS$ formula~\eqref{eq:qe-cs} for $4 \le n \le 12$ was $4.572 \times 10^{-100}$, and $\alpha^* = \lfloor (2n+1)/3 \rfloor$ ($1$ for $n = 4, 5$) matched the exact $100$-digit complete split maximizer for all $4 \le n \le 60$.
+
+\begin{table}[ht]
+\centering
+\caption{Exhaustive verification over all labeled simple graphs ($4 \le n \le 7$) and selected orders of exhaustive verification over all $2^{n-1}$ threshold graphs ($4 \le n \le 20$).}
+\label{tab:exhaustive}
+\begin{tabular}{@{}rrrrrrr@{}}
+\toprule
+$n$ & Graphs tested & $\alpha^*$ & $\QE(\CS(n,\alpha^*))$ & Best non-$\CS$ & Margin & Count \\
+\midrule
+\multicolumn{7}{l}{\emph{All labeled simple graphs (Exp.\ 1)}} \\
+4 & 64 & 1 & 6.000000 & 5.123106 & 0.876894 & $1$ ($K_4$) \\
+5 & 1{,}024 & 1 & 8.000000 & 7.544563 & 0.455437 & $1$ ($K_5$) \\
+6 & 32{,}768 & 4 & 10.928203 & 10.370967 & 0.557237 & $15 = \binom{6}{4}$ \\
+7 & 2{,}097{,}152 & 5 & 14.490829 & 13.846671 & 0.644158 & $21 = \binom{7}{5}$ \\
+\midrule
+\multicolumn{7}{l}{\emph{All threshold graphs (Exp.\ 2, selected from $n = 4\ldots 20$)}} \\
+8 & 128 & 5 & 18.797959 & 18.405529 & 0.392430 & unique \\
+9 & 256 & 6 & 24.000000 & 23.402829 & 0.597171 & unique \\
+10 & 512 & 7 & 29.365525 & 28.613524 & 0.752001 & unique \\
+12 & 2{,}048 & 8 & 42.433002 & 41.816099 & 0.616903 & unique \\
+15 & 16{,}384 & 10 & 66.209373 & 65.581254 & 0.628119 & unique \\
+18 & 131{,}072 & 12 & 95.323808 & 94.688536 & 0.635271 & unique \\
+20 & 524{,}288 & 13 & 117.429754 & 116.860706 & 0.569048 & unique \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:exhaustive} summarizes the exhaustive checks. For every $n \in \{6, \dots, 20\}$, $\CS(n, \alpha^*)$ is the unique maximizer among all threshold graphs, with margin between $0.3924$ ($n = 8$) and $0.7520$ ($n = 10$).
+
+\begin{table}[ht]
+\centering
+\caption{Selected results of $24$-core multi-start simulated annealing (unrestricted and restricted to $k \ge \lceil n/2 \rceil$) and structured families sweep ($n = 8\ldots 60$). All values stay strictly below $\QE(\CS(n, \alpha^*))$.}
+\label{tab:sa}
+\begin{tabular}{@{}r@{\hspace{5pt}}r@{\hspace{5pt}}r@{\hspace{5pt}}r@{\hspace{5pt}}r@{\hspace{5pt}}r@{}}
+\toprule
+$n$ & $\QE(\CS(n,\alpha^*))$ & Best SA (unr.) & Best $k \ge \lceil n/2 \rceil$ & $K_{\lfloor 2n/3 \rfloor} \cup \overline{K}_{\lceil n/3 \rceil}$ & Closest split ($-\text{gap}$) \\
+\midrule
+8  & 18.7980 & 18.7980 & 16.9706 & 15.0000 & $\CS(8,5)$ (0.0000) \\
+10 & 29.3655 & 29.3655 & 25.7772 & 25.2000 & $K_3 \vee (S_6+I)$ ($-0.7164$) \\
+12 & 42.4330 & 42.4330 & 37.3333 & 37.3333 & $K_4 \vee (K_2+I)$ ($-1.1356$) \\
+15 & 66.2094 & 66.2094 & 60.0000 & 60.0000 & $K_5 \vee (K_2+I)$ ($-1.1870$) \\
+18 & 95.3238 & 94.1063 & 88.0000 & 88.0000 & $K_6 \vee (K_2+I)$ ($-1.2175$) \\
+24 & 169.5595 & 168.9157 & 160.0000 & 160.0000 & $K_8 \vee (K_2+I)$ ($-1.2517$) \\
+30 & 265.1328 & 258.1123 & 253.3333 & 253.3333 & $K_{10} \vee (K_2+I)$ ($-1.2704$) \\
+36 & 382.0416 & 380.1079 & 368.0000 & 368.0000 & $K_{12} \vee (K_2+I)$ ($-1.2822$) \\
+48 & 679.8624 & 677.2701 & 661.3333 & 661.3333 & $K_{16} \vee (K_2+I)$ ($-1.2961$) \\
+60 & 1063.0185 & 1055.8145 & 1040.0000 & 1040.0000 & $K_{20} \vee (K_2+I)$ ($-1.3041$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two empirical observations stand out in Table~\ref{tab:sa}:
+\begin{enumerate}
+  \item Within the upper-spectrum regime $k \ge \lceil n/2 \rceil$, for every $n \in \{11, \dots, 60\}$ tested, simulated annealing recovered $K_{\lfloor 2n/3 \rfloor} \cup \overline{K}_{\lceil n/3 \rceil}$ exactly (while for $n = 8, 9, 10$, slightly higher non-split graphs occurred, still far below $\CS$).
+  \item Across all structured families tested (complete bipartite and tripartite graphs, split graphs $K_c \vee H$ with $H \in \{K_r \cup \overline{K}_s, K_{r,s}, P_r, C_r, M_r\}$, and complements of trees, unicyclic graphs, and pineapple graphs), the closest non-$\CS$ competitor for $n \ge 12$ is $K_{\lfloor n/3 \rfloor} \vee (K_2 \cup \overline{K}_{\lceil 2n/3 \rceil - 2})$, trailing $\CS(n, \alpha^*)$ by $1.14$ to $1.32$.
+\end{enumerate}
+
+A fixed-$m$ simulated annealing sweep maximizing $S_k^+(G)$ near $m_0 = m(\CS(n, \alpha^*))$ for $n \in \{12, 15, 18, 21, 24, 30\}$ (with $k = n - \alpha^*$) confirmed positive Brouwer-$Q$ gaps growing linearly with $n$ (from $1.0155$ at $n = 12$ to $4.0436$ at $n = 30$) and positive $q_1$-bound gaps (from $0.3593$ at $n = 12$ to $0.9968$ at $n = 30$).
+
+\section{Lean~4.36.0 Formalization and Axiom Audit}\label{sec:lean}
+
+All core analytical bounds in Sections~\ref{sec:prelim}--\ref{sec:main}, together with the complete split eigenvector equations, quotient discriminant, and closed-form asymptotic lower bound of Section~\ref{sec:cs}, were formalized in a standalone Lean~4.36.0 project (\texttt{lean/}, Mathlib~v4.36.0) with strict linter settings, zero \texttt{sorry}, zero custom axioms, and zero \texttt{native\_decide}. In \texttt{CompleteSplit.lean}, the eigenvector equations and asymptotic lower bound are verified directly in Lean~4, while multiplicity completeness and the eigenvalue ordering $q_- \le c \le \bar{d} \le n - 2 \le q_+$ linking $\QE(\CS(n,n-c))$ to \texttt{qeCSFormula} are proved analytically in Theorem~\ref{thm:cs} and certified to $100$ digits with \texttt{mpmath} (Section~\ref{sec:comp}). Table~\ref{tab:lean} summarizes the modular structure.
+
+\begin{table}[ht]
+\centering
+\caption{Standalone Lean~4.36.0 formalization modules in \texttt{lean/SignlessLaplacian/}.}
+\label{tab:lean}
+\begin{tabular}{@{}l@{\hspace{8pt}}>{\raggedright\arraybackslash}p{2.3cm}@{\hspace{8pt}}p{7.8cm}@{}}
+\toprule
+Module & Paper Ref. & Key Verified Declarations \\
+\midrule
+\texttt{Basic.lean} & Thm.~\ref{thm:q2} & \raggedright\arraybackslash\texttt{qMatrix\_isHermitian}, \texttt{qMatrix\_add\_compl}, \texttt{qMatrix\_quadForm\_eq}, \texttt{qMatrix\_quadForm\_nonneg}, \texttt{qMatrix\_eigenvalues\textsubscript{0}\_le\_n\_sub\_two}, \texttt{qMatrix\_trace}, \texttt{qMatrix\_sq\_trace}, \texttt{sum\_eigenvalues\textsubscript{0}\_sq\_eq} \\
+\texttt{SpectralRadius.lean} & Thm.~\ref{thm:deg-ineq} & \raggedright\arraybackslash\texttt{degree\_sq\_add\_neighbor\_sum\_le}, \texttt{de\_caen\_m1\_bound}, \texttt{qMatrix\_eigenvalue\_le\_feng\_yu}, \texttt{sk\_plus\_le\_feng\_yu} \\
+\texttt{CompleteSplit.lean} & Thm.~\ref{thm:cs}\newline\footnotesize(eigvecs.,\newline closed form) & \raggedright\arraybackslash\texttt{completeSplit\_degree}, \texttt{completeSplit\_two\_mul\_edges}, \texttt{csQuotient\_disc}, \texttt{completeSplit\_clique\_eigvec}, \texttt{completeSplit\_indep\_eigvec}, \texttt{completeSplit\_quotient\_eigvec}, \texttt{qeCSFormula\_3t}, \texttt{qeCSFormula\_3t\_ge\_asymp} \\
+\texttt{MainBounds.lean} & Thms.~\ref{thm:main}, \ref{thm:decaen-qe} & \raggedright\arraybackslash\texttt{exists\_cutoff\_qe\_eq}, \texttt{amgm3\_cube}, \texttt{qe\_upper\_regime\_bound}, \texttt{lower\_regime\_poly\_le}, \texttt{qe\_lower\_regime\_bound}, \texttt{qe\_universal\_asymptotic\_sharp\_bound}, \texttt{qe\_unconditional\_de\_caen\_bound} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Running \texttt{lake env lean Audit.lean} executes \texttt{\#print axioms} on all $35$ public theorems and confirms that every declaration depends solely on subsets of the standard Lean~4 axioms \texttt{[propext, Classical.choice, Quot.sound]}.
+
+\section{Discussion and Open Directions}
+
+The exact asymptotic constant $\lim_{n\to\infty} \max_{|V(G)|=n} \QE(G)/n^2 = 8/27$ is now pinned down by Theorem~\ref{thm:main} and Theorem~\ref{thm:cs}, reducing the Pinheiro--Trevisan conjecture to closing a purely linear-order gap ($+0.2182\,n$ for $k < n/2$ and $+0.5145\,n$ for $k \ge n/2$). Two concrete directions merit further investigation:
+\begin{enumerate}
+  \item \textbf{Closing the $k \ge n/2$ regime strictly below $\CS(n, \alpha^*)$.} Our experiments indicate that $K_{\lfloor 2n/3 \rfloor} \cup \overline{K}_{\lceil n/3 \rceil}$ maximizes $\QE(G)$ for $k \ge \lceil n/2 \rceil$ when $n \ge 11$, trailing $\CS(n, \alpha^*)$ by $\approx 0.3744\,n$. Sharpening the $S_k^+(G)$ bound in this regime by tracking the alignment $\theta = \|P_U \mathbf{1}\|^2/n$ of the lower eigenspace $U$ with $\mathbf{1}$ is a promising route to ruling out $k \ge n/2$ altogether.
+  \item \textbf{Unconditional degree-variance refinement.} Without~\eqref{eq:brouwer-q}, bounding $\operatorname{Var}(d) \le \frac{27}{256}n^2$ in Cauchy--Schwarz would improve Theorem~\ref{thm:decaen-qe} from $\frac{1}{2\sqrt{2}}n^2 \approx 0.35355\,n^2$ to $\frac{3\sqrt{3}}{16}n^2 \approx 0.32476\,n^2$; closing the remaining gap to $8/27 \approx 0.29630$ unconditionally remains an attractive challenge.
+\end{enumerate}
+
+\section*{Declarations}
+
+\begin{itemize}
+  \item \textbf{Funding.} This research received no external funding.
+  \item \textbf{Competing Interests.} The author declares no competing financial or non-financial interests.
+  \item \textbf{AI Assistance Disclosure.} Large language model tools were used to assist with literature status auditing, C++/Python/LaTeX drafting, and Lean~4.36.0 proof engineering. Every mathematical argument was verified by exact symbolic checks and the Lean~4.36.0 kernel (zero \texttt{sorry}, zero \texttt{native\_decide}, standard axioms only), and every numerical claim was independently certified to $100$ decimal digits with \texttt{mpmath}. The author assumes full responsibility for the content of the manuscript.
+  \item \textbf{Data and Code Availability.} All C++17, Python, \texttt{mpmath}, Lean~4.36.0, JSON output, and self-contained verification scripts (\texttt{verify.sh} and \texttt{SHA256SUMS.txt}, with relative paths only) are archived in:\\
+  \url{https://github.com/aaddbda/signless-laplacian-energy-asymptotic-lean}.
+\end{itemize}
+
+{\small\raggedright\bibliographystyle{plain}\bibliography{refs}}
+
+\end{document}

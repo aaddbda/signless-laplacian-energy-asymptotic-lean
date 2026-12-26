@@ -1,0 +1,30 @@
+name: check
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build: true
+          lake-package-directory: lean
+      - run: cd lean && lake build SignlessLaplacian && lake env lean Audit.lean
+  compute:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -m pip install --upgrade sympy mpmath numpy
+      - run: g++ -O3 -fopenmp -Wall -Wextra -Werror -o /tmp/qe_search src/qe_search.cpp -lm
+      - run: python3 src/verify_exact_bounds.py --check
+      - run: python3 src/verify_mpmath.py --check
+  checksums:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sha256sum -c SHA256SUMS.txt

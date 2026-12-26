@@ -1,0 +1,27 @@
+{
+  "upper_regime": {
+    "sos_identity_verified": true,
+    "upper_formula": "8*n**2/27 + 4*n/9 + 2/9 + 1/(27*n)"
+  },
+  "lower_regime": {
+    "k1_exact": "2*n - 2",
+    "p_lt_formula": "k*(n*(k + 1)*(n - 3) + (2*k - n)*(n - 1)*(k - 2*n + 5))/(n*(n - 3))",
+    "resid_factored": "2*k*(2*k**2 - 5*k + n)/(n*(n - 3))",
+    "min_C_req_n4_to_199": "19/63",
+    "min_C_req_float": 0.30158730158730157,
+    "min_C_at": [
+      7,
+      3
+    ],
+    "asymp_lim_at_third": "0",
+    "asymp_lim_float": 0.0,
+    "unified_bound_verified_n4_to_199": true
+  },
+  "de_caen_cs": {
+    "F_m": "-2*m**2*n/(n**2 - n) + 4*m**2/(n**2 - n) + m*n",
+    "m_star": "n**2*(n - 1)/(4*n - 8)",
+    "F_max": "n**3*(n - 1)/(8*n - 16)",
+    "qe_sq_bound": "n^4*(n-1)/(8*(n-2))",
+    "verified": true
+  }
+}

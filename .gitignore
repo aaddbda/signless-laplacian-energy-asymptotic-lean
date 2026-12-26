@@ -1,0 +1,10 @@
+.lake/
+*.log
+*.aux
+*.bbl
+*.blg
+*.out
+*.toc
+__pycache__/
+*.pyc
+src/qe_search

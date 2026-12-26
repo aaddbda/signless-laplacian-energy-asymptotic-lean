@@ -1,0 +1,37 @@
+import SignlessLaplacian
+
+#print axioms SignlessLaplacian.qMatrix_isHermitian
+#print axioms SignlessLaplacian.qMatrix_add_compl
+#print axioms SignlessLaplacian.qMatrix_quadForm_eq
+#print axioms SignlessLaplacian.qMatrix_quadForm_nonneg
+#print axioms SignlessLaplacian.qMatrix_quadForm_le_on_orth
+#print axioms SignlessLaplacian.qMatrix_second_eig_le_of_orthonormal
+#print axioms SignlessLaplacian.qMatrix_eigenvalues₀_le_n_sub_two
+#print axioms SignlessLaplacian.qMatrix_eigenvalues₀_nonneg
+#print axioms SignlessLaplacian.qMatrix_trace
+#print axioms SignlessLaplacian.sum_eigenvalues₀_eq_two_mul_edges
+#print axioms SignlessLaplacian.qMatrix_sq_trace
+#print axioms SignlessLaplacian.sum_eigenvalues₀_sq_eq
+#print axioms SignlessLaplacian.degree_sq_add_neighbor_sum_le
+#print axioms SignlessLaplacian.degree_sq_add_neighbor_sum_le_real
+#print axioms SignlessLaplacian.de_caen_m1_bound
+#print axioms SignlessLaplacian.qMatrix_eigenvalue_le_feng_yu
+#print axioms SignlessLaplacian.qMatrix_eigenvalues₀_zero_le_feng_yu
+#print axioms SignlessLaplacian.sk_plus_le_feng_yu
+#print axioms SignlessLaplacian.completeSplit_degree
+#print axioms SignlessLaplacian.completeSplit_two_mul_edges
+#print axioms SignlessLaplacian.csQuotient_disc
+#print axioms SignlessLaplacian.completeSplit_clique_eigvec
+#print axioms SignlessLaplacian.completeSplit_indep_eigvec
+#print axioms SignlessLaplacian.completeSplit_quotient_eigvec
+#print axioms SignlessLaplacian.qeCSFormula_eq
+#print axioms SignlessLaplacian.qeCSFormula_3t
+#print axioms SignlessLaplacian.qeCSFormula_3t_ge_asymp
+#print axioms SignlessLaplacian.qe_eq_two_mul_prefix
+#print axioms SignlessLaplacian.exists_cutoff_qe_eq
+#print axioms SignlessLaplacian.amgm3_cube
+#print axioms SignlessLaplacian.qe_upper_regime_bound
+#print axioms SignlessLaplacian.lower_regime_poly_le
+#print axioms SignlessLaplacian.qe_lower_regime_bound
+#print axioms SignlessLaplacian.qe_universal_asymptotic_sharp_bound
+#print axioms SignlessLaplacian.qe_unconditional_de_caen_bound
